@@ -1,0 +1,47 @@
+name: SpecGuard API Authorization Check
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  specguard-scan:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install SpecGuard backend dependencies
+        working-directory: specguard-engine/backend
+        run: pip install -r requirements.txt
+
+      - name: Run SpecGuard authorization regression tests
+        working-directory: specguard-engine/backend
+        run: pytest -v
+
+      - name: Run SpecGuard CLI against staging/PR preview API
+        if: ${{ env.TARGET_BASE_URL != '' }}
+        working-directory: specguard-engine/backend
+        env:
+          TARGET_BASE_URL: ${{ vars.SPECGUARD_TARGET_URL }}
+          SPEC_URL: ${{ vars.SPECGUARD_SPEC_URL }}
+          TOKEN_A: ${{ secrets.SPECGUARD_TOKEN_A }}
+          TOKEN_B: ${{ secrets.SPECGUARD_TOKEN_B }}
+          SAMPLE_ID: ${{ secrets.SPECGUARD_SAMPLE_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python cli.py scan \
+            --spec "${SPEC_URL:-$TARGET_BASE_URL/openapi.json}" \
+            --url "$TARGET_BASE_URL" \
+            --token-a "$TOKEN_A" \
+            --token-b "$TOKEN_B" \
+            --sample-id "$SAMPLE_ID" \
+            --read-only \
+            --explain
