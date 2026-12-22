@@ -113,12 +113,16 @@ def init_db() -> None:
 
 
 def _supabase_headers(key: str) -> dict[str, str]:
-    return {
+    headers = {
         "apikey": key,
-        "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
         "Prefer": "return=representation",
     }
+    # New opaque Supabase keys (sb_secret_... / sb_publishable_...) are NOT JWTs
+    # and must only be sent on the `apikey` header. Legacy JWT keys also use Bearer.
+    if not key.startswith("sb_"):
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
 
 
 def _safe_json_loads(raw: Any, fallback: Any = None) -> Any:

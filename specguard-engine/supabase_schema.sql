@@ -1,9 +1,6 @@
 -- SpecGuard Supabase PostgreSQL Schema
--- Run this in your Supabase SQL Editor when enabling cloud persistence.
 -- If SUPABASE_URL / SUPABASE_KEY are unset, SpecGuard automatically falls back
 -- to local SQLite (`specguard_local.db`) with matching columns.
-
-create extension if not exists "pgcrypto";
 
 create table if not exists public.scans (
     id uuid primary key default gen_random_uuid(),
@@ -59,4 +56,13 @@ create table if not exists public.findings (
 
 create index if not exists idx_endpoints_scan_id on public.endpoints(scan_id);
 create index if not exists idx_findings_scan_id on public.findings(scan_id);
+create index if not exists idx_findings_endpoint_id on public.findings(endpoint_id);
 create index if not exists idx_findings_severity on public.findings(severity);
+
+-- Security: Enable Row Level Security (RLS) on all tables in public schema.
+-- No anon/authenticated policies are granted by default, so scan data is only
+-- accessible by the trusted backend using your Supabase secret (sb_secret_...)
+-- or legacy service_role key (which bypasses RLS).
+alter table public.scans enable row level security;
+alter table public.endpoints enable row level security;
+alter table public.findings enable row level security;
